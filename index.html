@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能工作总结助手 - WorkSummary</title>
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- 离线本地 Markdown 解析器 -->
+  <script src="marked.min.js"></script>
+  <!-- 离线本地 Alpine.js 声明式响应框架 -->
+  <script src="alpine.min.js" defer></script>
+</head>
+<body x-data="app">
+  <!-- Toast 提示容器 -->
+  <div id="toast-container"></div>
+
+  <div class="app-container">
+    <!-- 左侧导航栏 -->
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+        <span class="brand-name">WorkSummary</span>
+      </div>
+      <nav class="nav-menu">
+        <button class="nav-item" :class="{ active: activeTab === 'tab-summary' }" @click="activeTab = 'tab-summary'">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          工作汇总
+        </button>
+        <button class="nav-item" :class="{ active: activeTab === 'tab-repos' }" @click="activeTab = 'tab-repos'">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+          Git 仓库
+        </button>
+        <button class="nav-item" :class="{ active: activeTab === 'tab-settings' }" @click="activeTab = 'tab-settings'">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          配置中心
+        </button>
+        <button class="nav-item" :class="{ active: activeTab === 'tab-logs' }" @click="activeTab = 'tab-logs'">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          调用日志
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <span class="version">v1.0.0</span>
+      </div>
+    </aside>
+
+    <!-- 主窗口容器 -->
+    <main class="main-content">
+      
+      <!-- 标签页一：工作汇总 -->
+      <section id="tab-summary" class="tab-pane" :class="{ active: activeTab === 'tab-summary' }" x-show="activeTab === 'tab-summary'">
+        <div class="summary-layout">
+          
+          <!-- 左侧输入/数据提取区 -->
+          <div class="input-panel card">
+            <h2 class="section-title">数据提取与准备</h2>
+            
+            <!-- 日期和仓库选择 -->
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="date-range-preset">时间快速选择</label>
+                <select id="date-range-preset" class="form-control" x-model="datePreset" @change="onDatePresetChange()">
+                  <option value="today">今天</option>
+                  <option value="yesterday">昨天</option>
+                  <option value="this-week">本周 (最近7天)</option>
+                  <option value="custom">自定义范围</option>
+                </select>
+              </div>
+              <div class="form-group flex-1" id="custom-date-group" x-show="datePreset === 'custom'">
+                <label>自定义时间段</label>
+                <div class="date-inputs">
+                  <input type="date" id="start-date" class="form-control" x-model="startDate">
+                  <span class="date-sep">至</span>
+                  <input type="date" id="end-date" class="form-control" x-model="endDate">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <button id="btn-fetch" class="btn btn-primary btn-block" :disabled="fetching" @click="fetchGitCommits()">
+                <!-- 加载中 Spinner -->
+                <template x-if="fetching">
+                  <span class="spinner" style="width: 14px; height: 14px; border-width: 2px; margin-right: 8px;"></span>
+                </template>
+                <template x-if="!fetching">
+                  <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                  </svg>
+                </template>
+                <span x-text="fetching ? '拉取中...' : '拉取 Git 提交数据'"></span>
+              </button>
+            </div>
+
+            <!-- Git Commit 列表 -->
+            <div class="commit-section">
+              <div class="commit-header">
+                <label class="checkbox-container">
+                  <input type="checkbox" x-model="allSelected">
+                  <span class="checkmark"></span>
+                  <span class="label-text">全选提交 (<span x-text="selectedVisibleCommitsCount">0</span>/<span x-text="visibleCommits.length">0</span>)</span>
+                </label>
+                <label class="checkbox-container">
+                  <input type="checkbox" x-model="onlyMine">
+                  <span class="checkmark"></span>
+                  <span class="label-text" style="color: var(--text-muted);">仅拉取我的</span>
+                </label>
+              </div>
+              
+              <div class="commit-list-container" id="commit-list">
+                <!-- 空状态：完全没有拉取到任何数据 -->
+                <template x-if="commits.length === 0">
+                  <div class="empty-state">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="12" y1="8" x2="12" y2="12"/>
+                      <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <p>未加载或所选时间内无 Git 数据。请选择时间并点击“拉取 Git 提交数据”，或直接在下方输入额外工作进行总结。</p>
+                  </div>
+                </template>
+
+                <!-- 部分空状态：有数据但过滤后我的提交为 0 -->
+                <template x-if="commits.length > 0 && visibleCommits.length === 0">
+                  <div class="empty-state">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <circle cx="12" cy="12" r="10"/>
+                      <line x1="12" y1="8" x2="12" y2="12"/>
+                      <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    <p>在当前时间段内未发现您的 Git 提交记录。您可以尝试取消勾选右上角的“仅拉取我的”以查看全部提交。</p>
+                  </div>
+                </template>
+ 
+                <!-- 分组列表渲染 -->
+                <template x-if="visibleCommits.length > 0">
+                  <div>
+                    <template x-for="(group, repoPath) in groupedCommits" :key="repoPath">
+                      <div>
+                        <div class="repo-group-title">
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                          </svg>
+                          <span x-text="group.name + ' (' + group.commits.length + ')'"></span>
+                        </div>
+                        <template x-for="commit in group.commits" :key="commit.hash">
+                          <div class="commit-item">
+                            <label class="checkbox-container">
+                              <input type="checkbox" :value="commit" x-model="selectedCommits">
+                              <span class="checkmark"></span>
+                            </label>
+                            <div class="commit-item-details">
+                              <div class="commit-msg" x-text="commit.message"></div>
+                              <div class="commit-meta">
+                                <span class="commit-hash" x-text="commit.hash.substring(0, 7)"></span>
+                                <span class="commit-time" x-text="formatDate(commit.date)"></span>
+                                <span class="commit-author" x-text="commit.author_name"></span>
+                              </div>
+                            </div>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+
+              </div>
+            </div>
+
+            <!-- 额外工作内容输入 -->
+            <div class="form-group margin-top-lg">
+              <label for="extra-work" class="form-label-with-desc">
+                <span>额外工作内容补充</span>
+                <span class="label-desc">输入非 Git 提交的工作，如会议、文档编写、沟通等（每行一条）</span>
+              </label>
+              <textarea id="extra-work" class="form-control text-area-extra" x-model="extraWork" placeholder="- 参加了周一上午的敏捷站会和需求评审&#10;- 编写并提交了新版本架构设计文档&#10;- 协助新人配置了本地开发调试环境"></textarea>
+            </div>
+            <!-- 汇报风格与生成总结按钮 -->
+            <div class="generate-actions">
+              <div class="form-group flex-1 margin-bottom-0">
+                <select id="summary-type" class="form-control" x-model="config.selectedPromptId">
+                  <template x-for="p in config.prompts" :key="p.id">
+                    <option :value="p.id" x-text="p.name"></option>
+                  </template>
+                </select>
+              </div>
+              <button id="btn-generate" class="btn btn-accent btn-glow" @click="generateSummary()">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                  <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+                AI 智能生成总结
+              </button>
+            </div>
+
+          </div>
+          
+          <!-- 右侧 AI 生成预览区 -->
+          <div class="preview-panel card">
+            <div class="preview-header">
+              <h2 class="section-title">生成结果预览</h2>
+              <!-- 动作按钮组 -->
+              <div class="action-buttons" id="preview-actions" x-show="outputMarkdown !== ''">
+                <button id="btn-edit" class="btn btn-secondary btn-sm" @click="startEditing()">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4z"/>
+                  </svg>
+                  <span>编辑</span>
+                </button>
+                <button id="btn-copy" class="btn btn-secondary btn-sm" @click="copyMarkdown()">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span>复制 Markdown</span>
+                </button>
+                <button id="btn-copy-rich" class="btn btn-secondary btn-sm" @click="copyRichText()">
+                  <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+                  </svg>
+                  <span>复制富文本</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 加载中遮罩 (毛玻璃特效) -->
+            <div class="loading-overlay" id="loading-overlay" x-show="loading" style="display: none;">
+              <div class="spinner"></div>
+              <p class="loading-text" x-text="loadingStep"></p>
+              
+              <!-- AI 实时分析控制台 (极客进度日志) -->
+              <div class="loading-console" x-show="loadingLogs.length > 0">
+                <template x-for="log in loadingLogs">
+                  <div class="console-line" x-text="log"></div>
+                </template>
+              </div>
+            </div>
+
+            <!-- 展示区域 -->
+            <div class="preview-body">
+              <!-- 草稿自动恢复通知提示条 -->
+              <div class="draft-alert" x-show="hasDraft" style="display: none;">
+                <div class="draft-alert-content">
+                  <span class="draft-alert-icon">💡</span>
+                  <span class="draft-alert-text">检测到您上次有一份未保存的工作总结草稿。</span>
+                </div>
+                <div class="draft-alert-actions">
+                  <button class="btn btn-accent btn-sm" @click="restoreDraft()">恢复草稿</button>
+                  <button class="btn btn-secondary btn-sm" @click="clearDraft()">忽略</button>
+                </div>
+              </div>
+
+              <!-- AI 思考过程折叠展示面板 -->
+              <div class="reasoning-container" x-show="reasoningText !== ''" style="display: none;" :class="{ collapsed: !showReasoning }">
+                <div class="reasoning-header" @click="showReasoning = !showReasoning">
+                  <div class="reasoning-title-area">
+                    <svg class="reasoning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="9"/>
+                      <path d="M9 12h6"/>
+                      <path d="M12 9v6"/>
+                    </svg>
+                    <span class="reasoning-title">AI 思考过程</span>
+                    <!-- 呼吸状态脉冲指示灯，仅在生成中展示 -->
+                    <span class="reasoning-pulser" x-show="isGenerating"></span>
+                  </div>
+                  <div class="reasoning-toggle-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
+                      <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="reasoning-body" x-show="showReasoning" x-transition>
+                  <div class="reasoning-content" x-text="reasoningText"></div>
+                </div>
+              </div>
+
+              <!-- HTML 渲染视图 -->
+              <div id="output-html" class="markdown-body" x-show="!isEditing" @click="handleExternalLinks($event)">
+                <template x-if="outputMarkdown === '' && reasoningText === ''">
+
+                  <div class="empty-state">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <line x1="16" y1="13" x2="8" y2="13"/>
+                      <line x1="16" y1="17" x2="8" y2="17"/>
+                      <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    <p>AI 汇总总结生成后将在此处进行预览与修改</p>
+                  </div>
+                </template>
+                <div style="display: inline-block; width: 100%;">
+                  <div x-html="parseMarkdown(outputMarkdown)" x-show="outputMarkdown !== ''" style="display: inline;"></div>
+                  <!-- 动态闪烁光标，仅在流式生成中显示 -->
+                  <span class="streaming-cursor" x-show="isGenerating" style="display: none;"></span>
+                </div>
+              </div>
+              
+              <!-- 可编辑的文本框，仅在编辑状态下显示 -->
+              <textarea id="output-raw" class="form-control text-area-raw" x-model="editingMarkdown" x-show="isEditing" style="display: none;"></textarea>
+            </div>
+            
+            <!-- 编辑状态脚部按钮 -->
+            <div class="preview-footer" id="edit-actions" x-show="isEditing" style="display: none;">
+              <button id="btn-cancel-edit" class="btn btn-secondary" @click="isEditing = false">取消</button>
+              <button id="btn-save-edit" class="btn btn-accent" @click="saveEdit()">保存修改</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 标签页二：配置中心 -->
+      <section id="tab-settings" class="tab-pane" :class="{ active: activeTab === 'tab-settings' }" x-show="activeTab === 'tab-settings'">
+        <div class="settings-layout card">
+          <h2 class="section-title">系统配置中心</h2>
+          
+          <div class="settings-grid">
+            
+            <!-- 左侧：API 配置 -->
+            <div class="settings-section">
+              <h3 class="settings-subtitle">AI 大模型配置</h3>
+              
+              <div class="form-group">
+                <label for="setting-base-url">API Base URL</label>
+                <input type="text" id="setting-base-url" class="form-control" x-model="config.apiBaseUrl" placeholder="https://api.openai.com/v1">
+                <span class="help-block">第三方兼容 OpenAI 的接口地址（如 API 中转、各厂商大模型等）</span>
+              </div>
+              
+              <div class="form-group">
+                <label for="setting-api-key">API Key</label>
+                <div class="password-input-wrapper">
+                  <input :type="showKey ? 'text' : 'password'" id="setting-api-key" class="form-control" x-model="config.apiKey" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx">
+                  <button type="button" class="btn-toggle-password" id="btn-toggle-key" @click="showKey = !showKey">
+                    <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                      <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                  </button>
+                </div>
+                <span class="help-block">您的第三方大模型平台密钥，绝对保存在本地配置文件中</span>
+              </div>
+              
+              <div class="form-group">
+                <label for="setting-model-name">模型名称 (Model Name)</label>
+                <input type="text" id="setting-model-name" class="form-control" x-model="config.modelName" placeholder="gpt-4o-mini">
+                <span class="help-block">要调用的具体大模型代号，例如: <code>gpt-4o-mini</code>, <code>qwen-plus</code></span>
+              </div>
+            </div>
+
+            <!-- 右侧：局域网安全与服务配置 -->
+            <div class="settings-section">
+              <h3 class="settings-subtitle">安全与网络服务</h3>
+              
+              <div class="form-group">
+                <label class="checkbox-container" style="padding-top: 4px; padding-bottom: 4px;">
+                  <input type="checkbox" x-model="config.allowLanAccess">
+                  <span class="checkmark"></span>
+                  <span class="label-text" style="font-size: 14px; font-weight: 500;">允许局域网设备访问网页端</span>
+                </label>
+                <span class="help-block" style="margin-top: 8px;">
+                  开启后，局域网内的其它设备（如手机、平板或同事的电脑）可以通过下方地址访问本助理网页版。关闭后仅限本机调试访问，安全性更高。
+                </span>
+              </div>
+
+              <!-- 局域网访问地址展示区 -->
+              <div class="lan-address-box" x-show="config.allowLanAccess" style="margin-top: 16px; padding: 12px; background: rgba(0, 240, 255, 0.05); border: 1px dashed rgba(0, 240, 255, 0.2); border-radius: var(--radius-md); display: none;">
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">局域网访问链接 (实时生成)：</div>
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-family: var(--font-mono); font-size: 14px; color: var(--color-accent); font-weight: 600;" x-text="lanUrl">获取中...</span>
+                  <button type="button" class="btn btn-secondary btn-sm" style="padding: 4px 8px; font-size: 11px;" @click="navigator.clipboard.writeText(lanUrl).then(() => showToast('局域网链接已复制', 'success'))">
+                    复制
+                  </button>
+                </div>
+              </div>
+              
+              <div class="lan-address-box-disabled" x-show="!config.allowLanAccess" style="margin-top: 16px; padding: 12px; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: var(--radius-md); color: var(--text-dim); font-size: 12px;">
+                🔒 局域网外部访问已切断。服务目前仅在 <code>http://localhost:3000</code> 监听。
+              </div>
+            </div>
+
+          </div>
+
+          <!-- 全局 Prompt 模板配置 -->
+          <div class="prompt-templates margin-top-lg">
+            <div class="prompt-templates-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h3 class="settings-subtitle" style="margin-bottom: 0; padding-bottom: 0; border: none;">AI 总结汇报风格配置</h3>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-secondary btn-sm" @click="addCustomPrompt()">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span>新建自定义风格</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" style="color: var(--color-danger); border-color: rgba(239,68,68,0.2);" 
+                        x-show="!getCurrentEditingPrompt()?.isBuiltIn" @click="deletePrompt(editingPromptId)">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+                  <span>删除当前风格</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 选择当前要编辑的 Prompt 风格 -->
+            <div class="form-group">
+              <label for="prompt-style-select">当前编辑的汇报风格</label>
+              <select id="prompt-style-select" class="form-control" x-model="editingPromptId">
+                <template x-for="p in config.prompts" :key="p.id">
+                  <option :value="p.id" x-text="p.name + (p.isBuiltIn ? ' (内置)' : ' (自定义)')"></option>
+                </template>
+              </select>
+            </div>
+            
+            <div class="sub-tab-content" x-show="getCurrentEditingPrompt()">
+              <!-- 编辑风格名称 (只读/可写) -->
+              <div class="form-group">
+                <label>风格名称</label>
+                <input type="text" class="form-control" x-model="getCurrentEditingPrompt().name" :disabled="getCurrentEditingPrompt()?.isBuiltIn" placeholder="例如：极客技术型">
+                <span class="help-block" x-show="getCurrentEditingPrompt()?.isBuiltIn">内置汇报风格名称不支持修改</span>
+              </div>
+              
+              <!-- 编辑 Prompt 内容 -->
+              <div class="form-group">
+                <label>System Prompt 指导词</label>
+                <textarea class="form-control text-area-prompt" rows="8" x-model="getCurrentEditingPrompt().content" placeholder="输入大模型系统指导词..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-footer margin-top-xl">
+            <button id="btn-save-settings" class="btn btn-accent btn-glow px-lg" @click="saveSettings()">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              保存所有配置
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 标签页三：Git 本地仓库配置 -->
+      <section id="tab-repos" class="tab-pane" :class="{ active: activeTab === 'tab-repos' }" x-show="activeTab === 'tab-repos'">
+        <div class="settings-layout card">
+          <h2 class="section-title">本地 Git 仓库配置</h2>
+          
+          <div class="form-group">
+            <label class="form-label-with-desc" style="margin-bottom: 16px;">
+              <span>Git 本地监控仓库列表</span>
+              <span class="label-desc">请分别为每个本地仓库指定“项目别名”（如：智能汇总）和“本地路径”。总结时会优先展示项目名。</span>
+            </label>
+
+            <!-- 动态仓库列表 -->
+            <div class="repo-config-list" style="margin-bottom: 20px;">
+              <template x-for="(repo, index) in config.repos" :key="index">
+                <div class="repo-config-item" style="display: flex; gap: 12px; margin-bottom: 12px; align-items: center; background: rgba(255, 255, 255, 0.02); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(255, 255, 255, 0.05);">
+                  <div style="flex: 1;">
+                    <input type="text" class="form-control" x-model="repo.name" placeholder="项目别名 (例如: 智能汇报)">
+                  </div>
+                  <div style="flex: 2; display: flex; gap: 8px; align-items: center;">
+                    <input type="text" class="form-control" x-model="repo.path" placeholder="Git 物理路径 (例如: D:/projects/work-summary)">
+                    <template x-if="isElectron">
+                      <button type="button" class="btn btn-secondary" style="padding: 10px 12px; height: 38px; flex-shrink: 0; min-width: auto; display: inline-flex; align-items: center; justify-content: center;" @click="selectRepoPath(index)" title="浏览本地文件夹">
+                        📂
+                      </button>
+                    </template>
+                  </div>
+                  <button type="button" class="btn btn-secondary" style="padding: 10px; color: var(--color-danger); border-color: rgba(239, 68, 68, 0.2); flex-shrink: 0; min-width: auto; height: 38px; display: inline-flex; align-items: center; justify-content: center;" @click="config.repos.splice(index, 1)">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"/>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </div>
+              </template>
+              
+              <!-- 添加按钮 -->
+              <button type="button" class="btn btn-secondary margin-top-sm" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px;" @click="config.repos.push({ name: '', path: '' })">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                添加本地仓库
+              </button>
+            </div>
+          </div>
+          <span class="help-block" style="margin-bottom: 24px; display: block;">提示：可以直接在 Windows 资源管理器中复制项目目录并在此粘贴。项目名如果不填，将默认使用文件夹名称。</span>
+
+          <!-- 保存按钮 -->
+          <div class="settings-footer margin-top-xl">
+            <button id="btn-save-repos" class="btn btn-accent btn-glow px-lg" @click="saveSettings()">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              保存仓库配置
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 标签页四：大模型调用日志面板 -->
+      <section id="tab-logs" class="tab-pane" :class="{ active: activeTab === 'tab-logs' }" x-show="activeTab === 'tab-logs'">
+        <div class="settings-layout card">
+          <h2 class="section-title">AI 大模型调用日志</h2>
+
+          <!-- 监控大盘数据统计 -->
+          <div class="dashboard-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+            <!-- 卡片 1: 今日调用 -->
+            <div class="dashboard-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: var(--radius-md); text-align: center; position: relative; overflow: hidden;">
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">今日调用 (次)</div>
+              <div style="font-size: 24px; font-weight: bold; color: var(--color-accent); font-family: monospace;" x-text="todayCallCount">0</div>
+            </div>
+            <!-- 卡片 2: 累计消耗 Token -->
+            <div class="dashboard-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: var(--radius-md); text-align: center; position: relative; overflow: hidden;">
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">累计 Token 消耗</div>
+              <div style="font-size: 24px; font-weight: bold; color: #10B981; font-family: monospace;" x-text="totalTokensFriendly">0</div>
+            </div>
+            <!-- 卡片 3: 平均耗时 -->
+            <div class="dashboard-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: var(--radius-md); text-align: center; position: relative; overflow: hidden;">
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">平均耗时 (秒)</div>
+              <div style="font-size: 24px; font-weight: bold; color: #3B82F6; font-family: monospace;" x-text="averageDuration + ' s'">0.0 s</div>
+            </div>
+            <!-- 卡片 4: 生成成功率 -->
+            <div class="dashboard-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.05); padding: 16px; border-radius: var(--radius-md); text-align: center; position: relative; overflow: hidden;">
+              <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">调用成功率</div>
+              <div style="font-size: 24px; font-weight: bold; color: #F59E0B; font-family: monospace;" x-text="successRate + '%'">100%</div>
+            </div>
+          </div>
+
+          <!-- 日志历史明细列表 -->
+          <div class="form-group">
+            <label class="form-label-with-desc" style="margin-bottom: 16px;">
+              <span>本地历史调用记录 (最近 100 条)</span>
+              <span class="label-desc">点击每一行可展开查看该次大模型请求的参数与详细错误日志。</span>
+            </label>
+
+            <!-- 空状态 -->
+            <template x-if="aiLogs.length === 0">
+              <div class="empty-state" style="padding: 48px 0; border: 1px dashed rgba(255, 255, 255, 0.05); border-radius: var(--radius-md); background: rgba(0,0,0,0.1);">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 40px; height: 40px; margin-bottom: 12px; opacity: 0.5;">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <line x1="9" y1="9" x2="15" y2="9"/>
+                  <line x1="9" y1="13" x2="15" y2="13"/>
+                  <line x1="9" y1="17" x2="13" y2="17"/>
+                </svg>
+                <p style="color: var(--text-muted); font-size: 13px;">暂无 AI 调用历史记录。开始生成工作总结时，调用日志将在此实时呈现。</p>
+              </div>
+            </template>
+
+            <!-- 日志列表 -->
+            <template x-if="aiLogs.length > 0">
+              <div class="logs-list-container" style="max-height: 420px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, 0.05); border-radius: var(--radius-md); background: rgba(0, 0, 0, 0.15);">
+                <template x-for="log in aiLogs" :key="log.id">
+                  <div class="log-item-wrapper" x-data="{ currentSubTab: 'request' }" style="border-bottom: 1px solid rgba(255, 255, 255, 0.05); overflow: hidden;">
+                    <!-- 头行 -->
+                    <div class="log-item-header" @click="toggleLogExpand(log.id)" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
+                      <!-- 左侧：状态呼吸灯 + 耗时 + 时间 -->
+                      <div style="display: flex; align-items: center; gap: 12px;">
+                        <!-- 状态小圆点 -->
+                        <span :class="log.status === 'success' ? 'status-indicator success' : 'status-indicator error'" style="width: 8px; height: 8px; border-radius: 50%; display: inline-block;"></span>
+                        <span style="font-size: 13px; font-weight: 500; font-family: monospace; color: var(--text-main);" x-text="log.model">gpt-4o-mini</span>
+                        <span style="font-size: 11px; color: var(--text-muted);" x-text="log.timestamp">2026/6/30 16:10:20</span>
+                      </div>
+                      
+                      <!-- 右侧: 耗时 + Tokens数 + 展开指示 -->
+                      <div style="display: flex; align-items: center; gap: 16px;">
+                        <span style="font-size: 12px; color: var(--text-muted);" x-text="(log.duration / 1000).toFixed(2) + '秒'">2.4s</span>
+                        <span style="font-size: 12px; color: var(--text-muted); font-family: monospace;" x-text="log.tokens?.total ? log.tokens.total + ' Tokens' : '0 Tokens'">1250 Tokens</span>
+                        <!-- 展开箭头图标 -->
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" style="transition: transform 0.2s; transform-origin: center;" :style="expandedLogId === log.id ? 'transform: rotate(180deg);' : ''">
+                          <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                      </div>
+                    </div>
+
+                    <!-- 折叠展开明细 -->
+                    <div class="log-item-detail" x-show="expandedLogId === log.id" style="background: rgba(0, 0, 0, 0.2); border-top: 1px solid rgba(255, 255, 255, 0.02); padding: 12px 16px; font-size: 12px; color: var(--text-muted); display: none;">
+                      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+                        <div>
+                          <span style="color: var(--text-main); font-weight: 500;">API Base URL:</span>
+                          <code style="font-family: monospace; margin-left: 6px; background: rgba(255,255,255,0.05); padding: 2px 4px; border-radius: 3px;" x-text="log.apiBaseUrl">https://api.openai.com/v1</code>
+                        </div>
+                        <div>
+                          <span style="color: var(--text-main); font-weight: 500;">Token 消耗明细:</span>
+                          <span style="margin-left: 6px;" x-text="`输入 ${log.tokens?.prompt || 0} / 输出 ${log.tokens?.completion || 0}`"></span>
+                        </div>
+                      </div>
+
+                      <!-- 局部微型页签切换 -->
+                      <div class="log-tabs" style="display: flex; gap: 8px; margin-top: 12px; margin-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 8px;">
+                        <button type="button" class="tab-btn-sm" :class="{ active: currentSubTab === 'request' }" @click.stop="currentSubTab = 'request'" style="background: transparent; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; color: var(--text-muted); transition: all 0.2s;">
+                          📂 请求参数 (Request)
+                        </button>
+                        <button type="button" class="tab-btn-sm" :class="{ active: currentSubTab === 'response' }" @click.stop="currentSubTab = 'response'" style="background: transparent; border: none; padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; color: var(--text-muted); transition: all 0.2s;">
+                          💬 响应参数 (Response)
+                        </button>
+                      </div>
+
+                      <!-- 选项卡一：请求参数 -->
+                      <div x-show="currentSubTab === 'request'">
+                        <div style="margin-bottom: 10px;">
+                          <div style="font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                            <span>System Prompt:</span>
+                            <button class="btn-copy-mini" @click.stop="navigator.clipboard.writeText(log.request?.systemPrompt || '').then(() => showToast('已复制系统提示词', 'success'))" style="background: transparent; border: none; color: var(--color-accent); font-size: 10px; cursor: pointer; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,0.03);" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.03)'">复制</button>
+                          </div>
+                          <pre style="background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 4px; overflow: auto; max-height: 100px; font-family: monospace; white-space: pre-wrap; margin: 0; font-size: 11px; color: #D1D5DB;" x-text="log.request?.systemPrompt || '（无）'"></pre>
+                        </div>
+                        <div>
+                          <div style="font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                            <span>User Content (素材与 Diff):</span>
+                            <button class="btn-copy-mini" @click.stop="navigator.clipboard.writeText(log.request?.userContent || '').then(() => showToast('已复制用户素材', 'success'))" style="background: transparent; border: none; color: var(--color-accent); font-size: 10px; cursor: pointer; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,0.03);" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.03)'">复制</button>
+                          </div>
+                          <pre style="background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 4px; overflow: auto; max-height: 180px; font-family: monospace; white-space: pre-wrap; margin: 0; font-size: 11px; color: #D1D5DB;" x-text="log.request?.userContent || '（无）'"></pre>
+                        </div>
+                      </div>
+
+                      <!-- 选项卡二：响应参数 -->
+                      <div x-show="currentSubTab === 'response'">
+                        <!-- 成功状态下的响应展示 -->
+                        <template x-if="log.status === 'success'">
+                          <div>
+                            <!-- 推理思考链展现 (AI Reasoning Content) -->
+                            <template x-if="log.response?.reasoning">
+                              <div style="margin-bottom: 10px;">
+                                <div style="font-size: 11px; color: #F59E0B; margin-bottom: 4px; display: flex; align-items: center; gap: 4px; font-weight: 500;">
+                                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle;"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/></svg>
+                                  <span>AI 深度思考过程:</span>
+                                </div>
+                                <pre style="background: rgba(245, 158, 11, 0.03); border-left: 2px solid #F59E0B; padding: 6px 10px; border-radius: 3px; overflow: auto; max-height: 80px; font-family: monospace; white-space: pre-wrap; margin: 0; font-size: 11px; color: #F59E0B;" x-text="log.response.reasoning"></pre>
+                              </div>
+                            </template>
+
+                            <div style="font-weight: 600; color: var(--text-main); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+                              <span>生成的工作总结 (Markdown):</span>
+                              <button class="btn-copy-mini" @click.stop="navigator.clipboard.writeText(log.response?.content || '').then(() => showToast('已复制总结文本', 'success'))" style="background: transparent; border: none; color: var(--color-accent); font-size: 10px; cursor: pointer; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,0.03);" onmouseover="this.style.background='rgba(255,255,255,0.08)'" onmouseout="this.style.background='rgba(255,255,255,0.03)'">复制</button>
+                            </div>
+                            <pre style="background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255,255,255,0.03); padding: 8px 12px; border-radius: 4px; overflow: auto; max-height: 250px; font-family: monospace; white-space: pre-wrap; margin: 0; font-size: 11px; color: #D1D5DB;" x-text="log.response?.content || '（空）'"></pre>
+                          </div>
+                        </template>
+
+                        <!-- 失败状态下的响应展示 -->
+                        <template x-if="log.status === 'error'">
+                          <div style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid #EF4444; padding: 10px 12px; border-radius: 4px; color: #FCA5A5; font-family: monospace; overflow-wrap: break-word;">
+                            <strong style="display: block; margin-bottom: 4px;">❌ API 调用故障排查指南：</strong>
+                            <span x-text="log.error">未知异常</span>
+                          </div>
+                        </template>
+                      </div>
+
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+
+          <!-- 清空按钮 -->
+          <div class="settings-footer margin-top-xl" style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 12px; color: var(--text-muted);">本日志完全存储于本地，不涉及任何云端上传。</span>
+            <button id="btn-clear-logs" class="btn btn-secondary px-lg" style="color: var(--color-danger); border-color: rgba(239,68,68,0.2);" @click="clearAiLogs()" :disabled="aiLogs.length === 0">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              </svg>
+              清空历史日志
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
