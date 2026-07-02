@@ -1,7 +1,10 @@
-const { ipcMain, dialog } = require('electron');
+const { ipcMain, dialog, BrowserWindow } = require('electron');
 const path = require('path');
-
-function registerIpcHandlers(mainWindow, services) {
+/**
+ * 注册 Electron IPC 消息通道
+ * @param {object} services - 包含后端所有服务实例的对象
+ */
+function registerIpcHandlers(services) {
   const { configService, gitService, aiService } = services;
 
   ipcMain.handle('get-config', () => {
@@ -36,19 +39,20 @@ function registerIpcHandlers(mainWindow, services) {
 
   // 处理 Electron 下的流式生成 IPC 通道
   ipcMain.on('generate-summary-stream', async (event, args) => {
+    const sender = event.sender;
     try {
       await aiService.generateSummaryStream(args, (chunkData) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('summary-chunk', chunkData);
+        if (sender && !sender.isDestroyed()) {
+          sender.send('summary-chunk', chunkData);
         }
       });
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('summary-chunk', { done: true });
+      if (sender && !sender.isDestroyed()) {
+        sender.send('summary-chunk', { done: true });
       }
     } catch (err) {
       const errMsg = aiService.formatAiError(err);
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('summary-chunk', { error: errMsg });
+      if (sender && !sender.isDestroyed()) {
+        sender.send('summary-chunk', { error: errMsg });
       }
     }
   });
@@ -61,9 +65,9 @@ function registerIpcHandlers(mainWindow, services) {
     return configService.clearAiLogs();
   });
 
-  ipcMain.handle('select-directory', async () => {
-    if (!mainWindow) return null;
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle('select-directory', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+    const result = await dialog.showOpenDialog(win, {
       properties: ['openDirectory'],
       title: '选择 Git 本地仓库目录'
     });

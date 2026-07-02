@@ -45,6 +45,7 @@
       "renderer.js",
       "marked.min.js",
       "alpine.min.js",
+      "src/**/*",
       "node_modules/**/*",
       "package.json",
       "assets/**/*"

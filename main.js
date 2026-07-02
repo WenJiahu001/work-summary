@@ -13,10 +13,13 @@ const { startWebServer, stopWebServer, getLocalIpAddress } = require('./src/tran
 let mainWindow;
 const services = { configService, gitService, aiService };
 
+// 保存原始的 saveConfig 方法以避免递归死循环
+const originalSaveConfig = configService.saveConfig;
+
 // 监听配置保存的勾子：处理允许局域网访问状态变化时动态重启 Express 服务
 function saveConfigWithReloadHook(config) {
   const oldConfig = configService.loadConfig();
-  const result = configService.saveConfig(config);
+  const result = originalSaveConfig(config);
   
   if (result.success && oldConfig.allowLanAccess !== config.allowLanAccess) {
     console.log(`[HTTP 服务] allowLanAccess 发生变化 (${oldConfig.allowLanAccess} -> ${config.allowLanAccess})，正在重启 Express...`);
@@ -53,7 +56,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // 1. 注册 Electron 本地 IPC 处理器
-  registerIpcHandlers(mainWindow, services);
+  registerIpcHandlers(services);
 
   // 2. 同时启动 HTTP Web 服务，支持浏览器网页端访问
   const config = configService.loadConfig();

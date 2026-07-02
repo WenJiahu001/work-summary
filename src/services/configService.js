@@ -30,6 +30,27 @@ function getAiLogsPath() {
 // 读取 AI 日志历史记录
 function loadAiLogs() {
   const logsPath = getAiLogsPath();
+  
+  // 如果日志文件不存在，尝试从便携目录或开发机根目录迁移
+  if (!fs.existsSync(logsPath)) {
+    let sourcePath = null;
+    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+      const portablePath = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'ai_logs.json');
+      if (fs.existsSync(portablePath)) sourcePath = portablePath;
+    }
+    if (!sourcePath) {
+      const devPath = path.join(__dirname, '../..', 'ai_logs.json');
+      if (fs.existsSync(devPath)) sourcePath = devPath;
+    }
+    if (sourcePath) {
+      try {
+        fs.copyFileSync(sourcePath, logsPath);
+      } catch (e) {
+        console.error('[日志迁移] 复制日志文件失败:', e);
+      }
+    }
+  }
+
   if (fs.existsSync(logsPath)) {
     try {
       const data = fs.readFileSync(logsPath, 'utf-8');
@@ -125,6 +146,30 @@ function loadConfig() {
     selectedPromptId: 'builtin-corporate',
     allowLanAccess: false
   };
+
+  // 如果配置文件不存在，尝试平滑迁移
+  if (!fs.existsSync(configPath)) {
+    let sourcePath = null;
+    // 1. 尝试从打包便携版 exe 的同级目录下获取（适用于携带配置便携运行）
+    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+      const portablePath = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'config.json');
+      if (fs.existsSync(portablePath)) sourcePath = portablePath;
+    }
+    // 2. 尝试从开发测试的源码根目录下获取（适用于本机的 exe 直接同步开发配置）
+    if (!sourcePath) {
+      const devPath = path.join(__dirname, '../..', 'config.json');
+      if (fs.existsSync(devPath)) sourcePath = devPath;
+    }
+    
+    if (sourcePath) {
+      try {
+        console.log(`[配置迁移] 检测到可用配置源 ${sourcePath}，自动复制至 ${configPath}`);
+        fs.copyFileSync(sourcePath, configPath);
+      } catch (err) {
+        console.error('[配置迁移] 复制配置文件失败:', err);
+      }
+    }
+  }
 
   if (fs.existsSync(configPath)) {
     try {

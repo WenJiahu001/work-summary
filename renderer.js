@@ -758,6 +758,24 @@ document.addEventListener('alpine:init', () => {
           // 将真正清洗后的正式总结输出到 outputMarkdown 中进行实时预览
           this.outputMarkdown = processedText;
           this.saveDraft();
+
+          // 自动向下滚动以实现“流式跟随”效果
+          this.$nextTick(() => {
+            // 1. 滚动 AI 思考过程面板
+            const reasoningBody = document.querySelector('.reasoning-body');
+            if (reasoningBody) {
+              reasoningBody.scrollTop = reasoningBody.scrollHeight;
+            }
+            // 2. 滚动正文面板和整体预览面板
+            const markdownBody = document.querySelector('.markdown-body');
+            if (markdownBody) {
+              markdownBody.scrollTop = markdownBody.scrollHeight;
+            }
+            const previewBody = document.querySelector('.preview-body');
+            if (previewBody) {
+              previewBody.scrollTop = previewBody.scrollHeight;
+            }
+          });
         });
 
       } catch (err) {
